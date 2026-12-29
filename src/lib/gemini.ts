@@ -7,6 +7,26 @@ import { describeTaste, normalizeName } from "./logs";
 import type { Candidate, DrinkLog, RecommendationItem } from "./types";
 
 const DEFAULT_MODEL = "gemini-3.8-flash";
+const FALLBACK_MODEL = "gemini-3.5-flash-lite";
+
+const isOverloaded = (e: unknown) => e instanceof ApiError && [500, 503, 504].includes(e.status);
+
+/** 混雑などの一時的な失敗なら、同じモデルで1回やり直し、それでもだめなら予備のモデルを使う */
+export async function withFallback<T>(
+  model: string,
+  call: (model: string) => Promise<T>,
+  waitMs = 1000,
+): Promise<T> {
+  for (const attempt of [model, model]) {
+    try {
+      return await call(attempt);
+    } catch (e) {
+      if (!isOverloaded(e)) throw e;
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+    }
+  }
+  return call(FALLBACK_MODEL);
+}
 
 const text = z.string().nullable();
 
@@ -50,16 +70,19 @@ async function generate<T extends z.ZodType>(schema: T, prompt: string, parts: P
   delete jsonSchema.$schema; // Geminiが受け付けないキーワード
 
   const ai = new GoogleGenAI({ apiKey: geminiApiKey() });
-  const res = await ai.models.generateContent({
-    model: process.env.GEMINI_MODEL || DEFAULT_MODEL,
-    contents: [{ role: "user", parts: [...parts, { text: prompt }] }],
-    config: {
-      responseMimeType: "application/json",
-      responseJsonSchema: jsonSchema,
-      thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-      abortSignal: AbortSignal.timeout(50_000),
-    },
-  });
+  const abortSignal = AbortSignal.timeout(50_000); // 全体で50秒まで
+  const res = await withFallback(process.env.GEMINI_MODEL || DEFAULT_MODEL, (model) =>
+    ai.models.generateContent({
+      model,
+      contents: [{ role: "user", parts: [...parts, { text: prompt }] }],
+      config: {
+        responseMimeType: "application/json",
+        responseJsonSchema: jsonSchema,
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        abortSignal,
+      },
+    }),
+  );
   return schema.parse(JSON.parse(res.text ?? ""));
 }
 
@@ -134,6 +157,9 @@ export function geminiErrorResponse(e: unknown): Response {
       { error: "Geminiの利用上限に達しました。少し待ってからもう一度試してください。" },
       { status: 429 },
     );
+  }
+  if (isOverloaded(e)) {
+    return Response.json({ error: "Geminiが混み合っています。少し待ってからもう一度試してください。" }, { status: 503 });
   }
   return Response.json({ error: "AIから結果を受け取れませんでした。もう一度試してください。" }, { status: 502 });
 }

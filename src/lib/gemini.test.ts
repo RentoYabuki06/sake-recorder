@@ -1,5 +1,6 @@
+import { ApiError } from "@google/genai";
 import { expect, it } from "vitest";
-import { cleanCandidates, dropKnown } from "./gemini";
+import { cleanCandidates, dropKnown, withFallback } from "./gemini";
 import type { DrinkLog } from "./types";
 
 const candidate = {
@@ -32,4 +33,19 @@ it("すでに飲んだ銘柄はすすめない", () => {
       (i) => i.name,
     ),
   ).toEqual(["白州"]);
+});
+
+it("混雑が続いたら予備のモデルに切り替え、設定ミスなどはすぐに失敗させる", async () => {
+  const tried: string[] = [];
+  const fail = (status: number, ok?: string) => async (model: string) => {
+    tried.push(model);
+    if (model === ok) return model;
+    throw new ApiError({ status, message: "x" });
+  };
+  expect(await withFallback("main", fail(503, "gemini-3.5-flash-lite"), 0)).toBe("gemini-3.5-flash-lite");
+  expect(tried).toEqual(["main", "main", "gemini-3.5-flash-lite"]);
+
+  tried.length = 0;
+  await expect(withFallback("main", fail(400), 0)).rejects.toThrow();
+  expect(tried).toEqual(["main"]);
 });
