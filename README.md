@@ -16,7 +16,7 @@ Node.js 22以上が必要です。
 ### 1. Supabase
 
 1. [Supabase](https://supabase.com/dashboard)でプロジェクトを作る
-2. SQL Editorで `supabase/migrations/20261230000000_init.sql` の中身を実行する
+2. SQL Editorで `supabase/migrations/20261230000000_sake_init.sql` の中身を実行する
 3. Project Settings > API Keys で、URL、publishable key、secret key を控える
 
 ### 2. Gemini

@@ -8,9 +8,9 @@ export const MIN_LOGS = 3;
 /** おすすめを作って保存する。記録が足りなければ null */
 export async function createRecommendation(admin: SupabaseClient, userId: string): Promise<Recommendation | null> {
   const [logs, previous] = await Promise.all([
-    admin.from("drink_logs").select("*").eq("user_id", userId).order("drank_on", { ascending: false }).limit(500),
+    admin.from("sake_logs").select("*").eq("user_id", userId).order("drank_on", { ascending: false }).limit(500),
     admin
-      .from("recommendations")
+      .from("sake_recommendations")
       .select("items")
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
@@ -25,7 +25,7 @@ export async function createRecommendation(admin: SupabaseClient, userId: string
   if (!result.items.length) throw new Error("おすすめが0件でした");
 
   const saved = await admin
-    .from("recommendations")
+    .from("sake_recommendations")
     .insert({ user_id: userId, ...result })
     .select("id, summary, items, created_at")
     .single();

@@ -49,7 +49,7 @@ export function LogsProvider({ children }: { children: React.ReactNode }) {
       const signed: Record<string, string> = {};
       const all = paths.flatMap((p) => [p, thumbPath(p)]);
       for (let i = 0; i < all.length; i += 500) {
-        const { data } = await supabase.storage.from("labels").createSignedUrls(all.slice(i, i + 500), URL_TTL);
+        const { data } = await supabase.storage.from("sake-labels").createSignedUrls(all.slice(i, i + 500), URL_TTL);
         data?.forEach((d) => {
           if (d.path && d.signedUrl) signed[d.path] = d.signedUrl;
         });
@@ -63,7 +63,7 @@ export function LogsProvider({ children }: { children: React.ReactNode }) {
     const rows: DrinkLog[] = [];
     for (;;) {
       const { data, error } = await supabase
-        .from("drink_logs")
+        .from("sake_logs")
         .select("*")
         .order("drank_on", { ascending: false })
         .order("id")
@@ -93,7 +93,7 @@ export function LogsProvider({ children }: { children: React.ReactNode }) {
   }, [reload]);
 
   const value = useMemo<LogsContext>(() => {
-    const bucket = supabase.storage.from("labels");
+    const bucket = supabase.storage.from("sake-labels");
     return {
       logs,
       status,
@@ -120,7 +120,7 @@ export function LogsProvider({ children }: { children: React.ReactNode }) {
           }
         }
         const { data, error } = await supabase
-          .from("drink_logs")
+          .from("sake_logs")
           .insert({ ...input, photo_path })
           .select()
           .single();
@@ -133,13 +133,13 @@ export function LogsProvider({ children }: { children: React.ReactNode }) {
       },
 
       async update(id, input) {
-        const { data, error } = await supabase.from("drink_logs").update(input).eq("id", id).select().single();
+        const { data, error } = await supabase.from("sake_logs").update(input).eq("id", id).select().single();
         if (error) throw error;
         setLogs((prev) => prev.map((l) => (l.id === id ? (data as DrinkLog) : l)));
       },
 
       async remove(log) {
-        const { error } = await supabase.from("drink_logs").delete().eq("id", log.id);
+        const { error } = await supabase.from("sake_logs").delete().eq("id", log.id);
         if (error) throw error;
         setLogs((prev) => prev.filter((l) => l.id !== log.id));
         if (log.photo_path) await bucket.remove([log.photo_path, thumbPath(log.photo_path)]);

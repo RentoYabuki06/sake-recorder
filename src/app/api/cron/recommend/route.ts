@@ -22,7 +22,7 @@ async function notify(admin: SupabaseClient, userId: string, rec: Recommendation
   const subject = process.env.VAPID_SUBJECT;
   if (!publicKey || !privateKey || !subject) return;
 
-  const { data, error } = await admin.from("push_subscriptions").select("*").eq("user_id", userId);
+  const { data, error } = await admin.from("sake_push_subscriptions").select("*").eq("user_id", userId);
   if (error) throw error;
 
   const payload = JSON.stringify({
@@ -38,7 +38,7 @@ async function notify(admin: SupabaseClient, userId: string, rec: Recommendation
     } catch (e) {
       // 404/410 は通知が解除された端末なので登録を消す
       if (e instanceof WebPushError && (e.statusCode === 404 || e.statusCode === 410)) {
-        await admin.from("push_subscriptions").delete().eq("user_id", userId).eq("endpoint", s.endpoint);
+        await admin.from("sake_push_subscriptions").delete().eq("user_id", userId).eq("endpoint", s.endpoint);
       } else {
         console.error("push failed", e);
       }
@@ -60,7 +60,7 @@ export async function GET(request: Request) {
   for (const user of data.users.filter((u) => isAllowedEmail(u.email))) {
     try {
       const recent = await admin
-        .from("recommendations")
+        .from("sake_recommendations")
         .select("id")
         .eq("user_id", user.id)
         .gte("created_at", dayAgo)

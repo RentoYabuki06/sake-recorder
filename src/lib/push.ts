@@ -22,7 +22,7 @@ export async function enablePush(): Promise<PushState> {
   });
   const { endpoint, keys } = subscription.toJSON();
   const { error } = await createClient()
-    .from("push_subscriptions")
+    .from("sake_push_subscriptions")
     .upsert({ endpoint, p256dh: keys!.p256dh, auth: keys!.auth });
   if (error) {
     await subscription.unsubscribe();
@@ -36,6 +36,6 @@ export async function disablePush(): Promise<void> {
   const registration = await navigator.serviceWorker.getRegistration();
   const subscription = await registration?.pushManager?.getSubscription();
   if (!subscription) return;
-  await createClient().from("push_subscriptions").delete().eq("endpoint", subscription.endpoint);
+  await createClient().from("sake_push_subscriptions").delete().eq("endpoint", subscription.endpoint);
   await subscription.unsubscribe();
 }

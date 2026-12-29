@@ -14,7 +14,7 @@ export default function RecommendPage() {
 
   useEffect(() => {
     void createClient()
-      .from("recommendations")
+      .from("sake_recommendations")
       .select("id, summary, items, created_at")
       .order("created_at", { ascending: false })
       .limit(10)
