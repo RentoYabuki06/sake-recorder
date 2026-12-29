@@ -49,3 +49,14 @@ it("混雑が続いたら予備のモデルに切り替え、設定ミスなど�
   await expect(withFallback("main", fail(400), 0)).rejects.toThrow();
   expect(tried).toEqual(["main"]);
 });
+
+it("応答が返ってこないときは、やり直さずに予備のモデルへ切り替える", async () => {
+  const tried: string[] = [];
+  const result = await withFallback("main", async (model) => {
+    tried.push(model);
+    if (model === "main") throw new DOMException("aborted", "AbortError");
+    return "ok";
+  });
+  expect(result).toBe("ok");
+  expect(tried).toEqual(["main", "gemini-3.5-flash-lite"]);
+});

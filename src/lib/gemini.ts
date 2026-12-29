@@ -9,23 +9,28 @@ import type { Candidate, DrinkLog, RecommendationItem } from "./types";
 const DEFAULT_MODEL = "gemini-3.8-flash";
 const FALLBACK_MODEL = "gemini-3.5-flash-lite";
 
-const isOverloaded = (e: unknown) => e instanceof ApiError && [500, 503, 504].includes(e.status);
+const isTimeout = (e: unknown) => e instanceof Error && (e.name === "AbortError" || e.name === "TimeoutError");
+const isOverloaded = (e: unknown) => isTimeout(e) || (e instanceof ApiError && [500, 503, 504].includes(e.status));
 
-/** 混雑などの一時的な失敗なら、同じモデルで1回やり直し、それでもだめなら予備のモデルを使う */
+/**
+ * 混雑で断られたら同じモデルで1回やり直し、それでもだめなら予備のモデルを使う。
+ * 応答が返ってこないときは、待たせないようすぐ予備に切り替える
+ */
 export async function withFallback<T>(
   model: string,
-  call: (model: string) => Promise<T>,
+  call: (model: string, signal: AbortSignal) => Promise<T>,
   waitMs = 1000,
 ): Promise<T> {
-  for (const attempt of [model, model]) {
+  for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      return await call(attempt);
+      return await call(model, AbortSignal.timeout(15_000));
     } catch (e) {
       if (!isOverloaded(e)) throw e;
+      if (isTimeout(e)) break;
       await new Promise((resolve) => setTimeout(resolve, waitMs));
     }
   }
-  return call(FALLBACK_MODEL);
+  return call(FALLBACK_MODEL, AbortSignal.timeout(20_000));
 }
 
 const text = z.string().nullable();
@@ -38,7 +43,7 @@ export const identifySchema = z.object({
         name: z.string().describe("銘柄名。ラベルの表記どおり。例: 獺祭 純米大吟醸 磨き三割九分"),
         category: z.enum(CATEGORY_IDS),
         subtype: text.describe("細かい種類。例: 純米吟醸, シャルドネ, シングルモルト, ロンドンドライ"),
-        producer: text.describe("酒蔵・ワイナリー・蒸留所など"),
+        producer: text.describe("酒蔵・ワイナリー・蒸留所の名前を1つだけ。日本のものは日本語表記で"),
         region: text.describe("産地。日本なら都道府県、海外なら地方名"),
         country: text,
         vintage: text.describe("ヴィンテージ・醸造年度・熟成年数"),
@@ -70,8 +75,7 @@ async function generate<T extends z.ZodType>(schema: T, prompt: string, parts: P
   delete jsonSchema.$schema; // Geminiが受け付けないキーワード
 
   const ai = new GoogleGenAI({ apiKey: geminiApiKey() });
-  const abortSignal = AbortSignal.timeout(50_000); // 全体で50秒まで
-  const res = await withFallback(process.env.GEMINI_MODEL || DEFAULT_MODEL, (model) =>
+  const res = await withFallback(process.env.GEMINI_MODEL || DEFAULT_MODEL, (model, abortSignal) =>
     ai.models.generateContent({
       model,
       contents: [{ role: "user", parts: [...parts, { text: prompt }] }],
