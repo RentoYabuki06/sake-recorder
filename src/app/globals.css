@@ -1,0 +1,142 @@
+@import "tailwindcss";
+
+/* 利き猪口(白磁に藍の蛇の目)を配色の基準にしている */
+:root {
+  --porcelain: #f3f6f7;
+  --surface: #ffffff;
+  --ink: #16203a;
+  --muted: #5a6580;
+  --line: #d8dfe6;
+  --ai: #23408e;
+  --on-ai: #ffffff;
+  --star: #b8860b;
+  --danger: #b3261e;
+
+  --c-sake: #23408e;
+  --c-wine: #7d1f3f;
+  --c-whisky: #96591a;
+  --c-gin: #1f6f5c;
+  --c-shochu: #6a4c93;
+  --c-beer: #9a7400;
+  --c-liqueur: #b0416b;
+  --c-other: #5a6580;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --porcelain: #0f1420;
+    --surface: #191f2f;
+    --ink: #e7ebf4;
+    --muted: #9aa5bd;
+    --line: #2c354b;
+    --ai: #92aaf2;
+    --on-ai: #0f1420;
+    --star: #e8b84a;
+    --danger: #ff9d94;
+
+    --c-sake: #92aaf2;
+    --c-wine: #e58aa8;
+    --c-whisky: #dfa463;
+    --c-gin: #6cc7ae;
+    --c-shochu: #bfa1ea;
+    --c-beer: #dcb93f;
+    --c-liqueur: #f096b9;
+    --c-other: #9aa5bd;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-porcelain: var(--porcelain);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-ai: var(--ai);
+  --color-on-ai: var(--on-ai);
+  --color-star: var(--star);
+  --color-danger: var(--danger);
+  --font-sans: "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic UI", system-ui, sans-serif;
+  --font-label: "Hiragino Mincho ProN", "Noto Serif JP", "Noto Serif CJK JP", "Yu Mincho", serif;
+}
+
+body {
+  background: var(--porcelain);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+button,
+select,
+summary {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ai);
+  outline-offset: 2px;
+}
+
+@layer components {
+  /* 16px未満だとiOSが入力時に画面を拡大する */
+  .field {
+    @apply w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-base text-ink;
+  }
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center rounded-lg border border-line bg-surface px-4 text-sm font-medium text-ink disabled:opacity-50;
+  }
+  .btn-main {
+    @apply border-ai bg-ai text-on-ai;
+  }
+}
+
+.janome-scan circle {
+  transform-origin: center;
+  animation: ripple 1.6s ease-in-out infinite;
+}
+.janome-scan circle:nth-child(2) {
+  animation-delay: 0.2s;
+}
+@keyframes ripple {
+  50% {
+    transform: scale(0.82);
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .janome-scan circle {
+    animation: none;
+  }
+}
+
+/* Leaflet */
+.leaflet-container {
+  font-family: var(--font-sans);
+  background: var(--line);
+  z-index: 0;
+}
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: var(--surface);
+  color: var(--ink);
+}
+.leaflet-container a.map-link {
+  color: var(--ink);
+}
+@media (prefers-color-scheme: dark) {
+  .leaflet-tile-pane {
+    filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85);
+  }
+}
+.pin {
+  display: grid;
+  place-items: center;
+  border-radius: 9999px;
+  border: 3px solid var(--pin);
+  background: var(--surface);
+  color: var(--pin);
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 0 0 2px var(--surface), 0 2px 6px rgb(0 0 0 / 0.35);
+}
