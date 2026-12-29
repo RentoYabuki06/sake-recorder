@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { DrinkForm } from "@/components/DrinkForm";
 import { useLogs } from "@/components/LogsProvider";
+import { PhotoButton } from "@/components/PhotoButton";
 import { Stars } from "@/components/Stars";
 import { categoryLabel } from "@/lib/categories";
 import { formatDate } from "@/lib/logs";
+import { preparePhoto, type PreparedPhoto } from "@/lib/photo";
 import type { DrinkInput, DrinkLog } from "@/lib/types";
 
 function editable(log: DrinkLog): DrinkInput {
@@ -22,10 +24,30 @@ export default function LogPage() {
   const [mode, setModeState] = useState<"view" | "edit" | "confirm-delete">("view");
   const [error, setError] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const [photo, setPhoto] = useState<PreparedPhoto | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
   const log = logs.find((l) => l.id === id);
+
+  useEffect(() => () => {
+    if (preview) URL.revokeObjectURL(preview);
+  }, [preview]);
+
+  async function pickPhoto(file: File) {
+    setError("");
+    try {
+      const prepared = await preparePhoto(file);
+      setPhoto(prepared);
+      setPreview(URL.createObjectURL(prepared.full));
+    } catch {
+      setError("この写真は開けませんでした。別の写真を選んでください。");
+    }
+  }
 
   function setMode(next: typeof mode) {
     setModeState(next);
+    setPhoto(null);
+    setPreview(null);
+    setError("");
     if (next === "edit" || mode === "edit") window.scrollTo(0, 0);
   }
 
@@ -43,17 +65,33 @@ export default function LogPage() {
     );
   }
 
+  const url = photoUrl(log.photo_path, "full");
+
   if (mode === "edit") {
+    const shown = preview ?? url;
     return (
       <>
         <button type="button" className="btn mb-5" onClick={() => setMode("view")}>
           編集をやめる
         </button>
+        <div className="mb-6 flex items-end gap-4">
+          {shown && (
+            // eslint-disable-next-line @next/next/no-img-element -- 端末内か期限つき署名URLの画像
+            <img src={shown} alt="記録の写真" className="aspect-[4/5] w-28 rounded-xl object-cover" />
+          )}
+          <PhotoButton label={shown ? "写真を変える" : "写真を付ける"} onPick={pickPhoto} />
+        </div>
+        {error && (
+          <p role="alert" className="mb-4 text-sm text-danger">
+            {error}
+          </p>
+        )}
         <DrinkForm
           initial={editable(log)}
+          nameOptional={!!shown}
           submitLabel="変更を保存"
           onSubmit={async (input) => {
-            await update(log.id, input);
+            await update(log, input, photo);
             setMode("view");
           }}
         />
@@ -61,7 +99,6 @@ export default function LogPage() {
     );
   }
 
-  const url = photoUrl(log.photo_path, "full");
   const facts = [
     ["造り手", log.producer],
     ["産地", [log.region, log.country].filter(Boolean).join("、")],

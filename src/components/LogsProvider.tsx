@@ -20,7 +20,7 @@ type LogsContext = {
   reload: () => Promise<void>;
   photoUrl: (path: string | null, size?: "full" | "thumb") => string | undefined;
   create: (input: DrinkInput, photo: PreparedPhoto | null) => Promise<void>;
-  update: (id: string, input: DrinkInput) => Promise<void>;
+  update: (log: DrinkLog, input: DrinkInput, photo: PreparedPhoto | null) => Promise<void>;
   remove: (log: DrinkLog) => Promise<void>;
   filters: Filters;
   setFilters: (patch: Partial<Filters>) => void;
@@ -94,6 +94,25 @@ export function LogsProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<LogsContext>(() => {
     const bucket = supabase.storage.from("sake-labels");
+    const discard = (path: string) => bucket.remove([path, thumbPath(path)]);
+
+    async function upload(photo: PreparedPhoto): Promise<string> {
+      const { data } = await supabase.auth.getClaims();
+      if (!data?.claims) throw new Error("ログインの期限が切れました。ログインし直してください。");
+      const path = `${data.claims.sub}/${crypto.randomUUID()}.jpg`;
+      const options = { contentType: "image/jpeg" };
+      const uploads = await Promise.all([
+        bucket.upload(path, photo.full, options),
+        bucket.upload(thumbPath(path), photo.thumb, options),
+      ]);
+      const failed = uploads.find((u) => u.error);
+      if (failed) {
+        await discard(path);
+        throw failed.error;
+      }
+      return path;
+    }
+
     return {
       logs,
       status,
@@ -103,46 +122,44 @@ export function LogsProvider({ children }: { children: React.ReactNode }) {
       photoUrl: (path, size = "thumb") => (path ? urls[size === "thumb" ? thumbPath(path) : path] : undefined),
 
       async create(input, photo) {
-        let photo_path: string | null = null;
-        if (photo) {
-          const { data } = await supabase.auth.getClaims();
-          if (!data?.claims) throw new Error("ログインの期限が切れました。ログインし直してください。");
-          photo_path = `${data.claims.sub}/${crypto.randomUUID()}.jpg`;
-          const options = { contentType: "image/jpeg" };
-          const uploads = await Promise.all([
-            bucket.upload(photo_path, photo.full, options),
-            bucket.upload(thumbPath(photo_path), photo.thumb, options),
-          ]);
-          const failed = uploads.find((u) => u.error);
-          if (failed) {
-            await bucket.remove([photo_path, thumbPath(photo_path)]);
-            throw failed.error;
-          }
-        }
+        const photo_path = photo && (await upload(photo));
         const { data, error } = await supabase
           .from("sake_logs")
           .insert({ ...input, photo_path })
           .select()
           .single();
         if (error) {
-          if (photo_path) await bucket.remove([photo_path, thumbPath(photo_path)]);
+          if (photo_path) await discard(photo_path);
           throw error;
         }
         setLogs((prev) => [data as DrinkLog, ...prev]);
         if (photo_path) await signPhotos([photo_path]);
       },
 
-      async update(id, input) {
-        const { data, error } = await supabase.from("sake_logs").update(input).eq("id", id).select().single();
-        if (error) throw error;
-        setLogs((prev) => prev.map((l) => (l.id === id ? (data as DrinkLog) : l)));
+      async update(log, input, photo) {
+        const photo_path = photo ? await upload(photo) : log.photo_path;
+        const { data, error } = await supabase
+          .from("sake_logs")
+          .update({ ...input, photo_path })
+          .eq("id", log.id)
+          .select()
+          .single();
+        if (error) {
+          if (photo && photo_path) await discard(photo_path);
+          throw error;
+        }
+        setLogs((prev) => prev.map((l) => (l.id === log.id ? (data as DrinkLog) : l)));
+        if (photo && photo_path) {
+          await signPhotos([photo_path]);
+          if (log.photo_path) await discard(log.photo_path);
+        }
       },
 
       async remove(log) {
         const { error } = await supabase.from("sake_logs").delete().eq("id", log.id);
         if (error) throw error;
         setLogs((prev) => prev.filter((l) => l.id !== log.id));
-        if (log.photo_path) await bucket.remove([log.photo_path, thumbPath(log.photo_path)]);
+        if (log.photo_path) await discard(log.photo_path);
       },
     };
   }, [supabase, logs, urls, status, reload, signPhotos, filters]);

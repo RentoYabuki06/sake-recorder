@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Janome } from "@/components/Janome";
+import { Logo } from "@/components/Logo";
 import { createClient } from "@/lib/supabase/client";
 
 const MESSAGES: Record<string, string> = {
@@ -46,7 +46,7 @@ export default function LoginPage() {
   return (
     <main className="mx-auto grid min-h-dvh max-w-sm content-center gap-8 px-6 py-10">
       <div className="text-center">
-        <Janome className="mx-auto size-24 text-ai" />
+        <Logo className="mx-auto size-24 text-ai" />
         <h1 className="mt-5 font-label text-3xl">ききちょこ</h1>
         <p className="mt-2 text-sm text-muted">飲んだお酒を、写真で残す。</p>
       </div>

@@ -6,6 +6,9 @@ import type { Candidate, DrinkInput } from "@/lib/types";
 import { PlacePicker } from "./PlacePicker";
 import { StarInput } from "./Stars";
 
+/** 銘柄が空のまま登録された記録の名前 */
+const UNNAMED = "銘柄未入力";
+
 const DETAILS = [
   ["subtype", "細かい種類", "純米吟醸、シャルドネ など"],
   ["producer", "造り手", "酒蔵、ワイナリー、蒸留所"],
@@ -17,15 +20,18 @@ const DETAILS = [
 export function DrinkForm({
   initial,
   candidate,
+  nameOptional,
   submitLabel,
   onSubmit,
 }: {
   initial: DrinkInput;
   candidate?: Candidate;
+  /** 写真があれば銘柄は後回しにできる */
+  nameOptional?: boolean;
   submitLabel: string;
   onSubmit: (input: DrinkInput) => Promise<void>;
 }) {
-  const [input, setInput] = useState(initial);
+  const [input, setInput] = useState({ ...initial, name: initial.name === UNNAMED ? "" : initial.name });
   const [abv, setAbv] = useState(initial.abv?.toString() ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -49,7 +55,7 @@ export function DrinkForm({
       Object.entries(input).map(([k, v]) => [k, typeof v === "string" ? v.trim() || null : v]),
     );
     try {
-      await onSubmit({ ...(blankToNull as DrinkInput), abv: abv === "" ? null : Number(abv) });
+      await onSubmit({ ...(blankToNull as DrinkInput), name: input.name.trim() || UNNAMED, abv: abv === "" ? null : Number(abv) });
     } catch (err) {
       console.error(err);
       setError("保存できませんでした。通信状態を確認して、もう一度押してください。入力内容は残っています。");
@@ -60,13 +66,13 @@ export function DrinkForm({
   return (
     <form onSubmit={submit} className="grid gap-6">
       <label className="grid gap-1.5">
-        <span className="text-sm text-muted">銘柄</span>
+        <span className="text-sm text-muted">銘柄{nameOptional && "(あとからでも入れられます)"}</span>
         <input
           className="field font-label text-xl"
           value={input.name}
           onChange={(e) => set({ name: e.target.value })}
           maxLength={200}
-          required
+          required={!nameOptional}
         />
       </label>
 

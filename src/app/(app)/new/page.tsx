@@ -4,7 +4,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { DrinkForm } from "@/components/DrinkForm";
 import { Janome } from "@/components/Janome";
+import { Logo } from "@/components/Logo";
 import { useLogs } from "@/components/LogsProvider";
+import { PhotoButton } from "@/components/PhotoButton";
 import { formatDate, normalizeName, toDateKey } from "@/lib/logs";
 import { preparePhoto, readPhotoMeta, type PhotoMeta, type PreparedPhoto } from "@/lib/photo";
 import type { Candidate, DrinkInput } from "@/lib/types";
@@ -44,35 +46,11 @@ async function identify(photo: Blob, signal: AbortSignal): Promise<Candidate[]> 
   try {
     res = await fetch("/api/identify", { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: photo, signal });
   } catch {
-    throw new Error("通信できませんでした。電波の良い場所で試すか、手で入力してください。");
+    throw new Error("通信できませんでした。電波の良い場所で試してください。");
   }
   const body = await res.json().catch(() => null);
-  if (!res.ok || !body) throw new Error(body?.error ?? "銘柄を読み取れませんでした。手で入力してください。");
+  if (!res.ok || !body) throw new Error(body?.error ?? "銘柄を読み取れませんでした。");
   return body.candidates;
-}
-
-function PhotoButton({ label, capture, main, onPick }: {
-  label: string;
-  capture?: boolean;
-  main?: boolean;
-  onPick: (file: File) => void;
-}) {
-  return (
-    <label className={`btn min-h-13 cursor-pointer text-base has-focus-visible:outline-2 ${main ? "btn-main" : ""}`}>
-      {label}
-      <input
-        type="file"
-        accept="image/*"
-        capture={capture ? "environment" : undefined}
-        className="sr-only"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          e.target.value = "";
-          if (file) onPick(file);
-        }}
-      />
-    </label>
-  );
 }
 
 export default function NewPage() {
@@ -101,7 +79,7 @@ export default function NewPage() {
         name: "form",
         candidates,
         chosen: 0,
-        notice: candidates.length ? undefined : "写真からお酒を見つけられませんでした。撮り直すか、手で入力してください。",
+        notice: candidates.length ? undefined : "写真から銘柄を読み取れませんでした。",
       });
     } catch (e) {
       if (controller.signal.aborted) return;
@@ -133,7 +111,7 @@ export default function NewPage() {
   if (step.name === "pick") {
     return (
       <div className="mx-auto grid max-w-sm gap-3 pt-8 text-center">
-        <Janome className="mx-auto mb-2 size-28 text-ai" />
+        <Logo className="mx-auto mb-2 size-28 text-ai" />
         <h1 className="font-label text-2xl">ラベルを撮ってください</h1>
         <p className="mb-4 text-sm text-muted">文字が正面からはっきり写ると、正しく読み取れます。</p>
         {step.error && (
@@ -212,8 +190,10 @@ export default function NewPage() {
         </div>
       )}
       {step.notice && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="rounded-lg border border-line bg-surface p-3 text-sm">
           {step.notice}
+          <br />
+          写真はこのまま登録できます。銘柄は空のままでもかまいません。
         </p>
       )}
       {step.candidates.length > 1 && (
@@ -238,6 +218,7 @@ export default function NewPage() {
       <DrinkForm
         initial={toInput(candidate, meta)}
         candidate={candidate}
+        nameOptional={!!photo}
         submitLabel="記録する"
         onSubmit={async (input) => {
           await create(input, photo);
