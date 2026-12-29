@@ -17,6 +17,7 @@ Node.js 22以上が必要です。
 
 1. [Supabase](https://supabase.com/dashboard)でプロジェクトを作る
 2. SQL Editorで `supabase/migrations/20261230000000_sake_init.sql` の中身を実行する
+   テーブルなどの名前はすべて `sake` で始まるので、ほかのアプリと同じプロジェクトにも入れられます(ログインのアカウントは共通になります)
 3. Project Settings > API Keys で、URL、publishable key、secret key を控える
 
 ### 2. Gemini
@@ -31,14 +32,14 @@ cp .env.example .env.local   # 値を埋める
 npm run dev
 ```
 
-http://localhost:3000 を開き、`ALLOWED_EMAILS` に入れたメールアドレスで新規登録します。
+http://localhost:3000 を開き、`ALLOWED_EMAILS` に入れたメールアドレスで新規登録(登録済みならログイン)します。
 
 `ALLOWED_EMAILS` に載っていない人は、登録できても写真の読み取りとおすすめは使えません。自分の登録が済んだら、Supabaseの Authentication の設定で新規登録を止めておくと安心です。
 
 ### 4. 公開する (Vercel)
 
 1. このリポジトリをVercelにインポートし、`.env.example` にある環境変数をすべて登録する
-2. デプロイ後、Supabaseの Authentication > URL Configuration の Site URL を公開先のURLにし、Redirect URLs に `https://公開先/login` を加える
+2. デプロイ後、Supabaseの Authentication > URL Configuration の Site URL を公開先のURLにし(ほかのアプリと共用している場合はそのまま)、Redirect URLs に `https://公開先/login` を加える
 3. スマホで開き、「ホーム画面に追加」する
 
 週次のおすすめは `vercel.json` のcron(UTC表記)で動きます。通知は、ホーム画面に追加したアプリの「設定」から有効にします。
