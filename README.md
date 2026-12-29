@@ -1,13 +1,41 @@
 # ききちょこ (sake-recorder)
 
-飲んだお酒を、ラベルの写真から記録するWebアプリ(PWA)です。
+> ラベルを撮るだけで、日本酒・ワイン・ウイスキー・ジンなどを記録できます
+
+飲んだお酒を、ラベルの写真から記録するスマホ向けのWebアプリ(PWA)です。銘柄はAIが読み取るので、あとは星とひとことを添えるだけ。
+Next.js + Supabase + Gemini API。
+
+<p align="center">
+  <img src="docs/hero.png" alt="ききちょこの画面。左から、産地のマップ、ラベルの読み取り中、写真が並ぶカード一覧" width="860">
+</p>
+
+<p align="center">
+  <img src="docs/screenshot-result.png" alt="読み取った銘柄に星5とコメントを付ける画面" width="240">
+  <img src="docs/screenshot-calendar.png" alt="飲んだ日にボトルの写真が並ぶカレンダー画面" width="240">
+  <img src="docs/screenshot-recommend.png" alt="記録をもとにAIが次の一本をすすめる画面" width="240">
+</p>
+
+<p align="center"><sub>画面の銘柄・記録は撮影用のサンプルです。地図 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></sub></p>
+
+## 機能
 
 - **撮って記録**: ラベルを撮るとGeminiが銘柄・種類・産地などを読み取る。星5段階の評価とコメントを付けて保存
 - **カード / カレンダー / マップ表示**: マップは「飲んだ場所」と「産地」を切り替え
 - **絞り込みと並べ替え**: お酒の種類、評価、日付、名前、キーワード検索
 - **おすすめ**: 記録をもとに毎週金曜17時台(日本時間)に作成し、プッシュ通知。画面から今すぐ作ることも可能
 
-構成: Next.js / Supabase(認証・DB・写真) / Gemini API / Leaflet + OpenStreetMap / Vercel(公開と週次実行)
+## アーキテクチャ
+
+<p align="center">
+  <img src="docs/architecture.svg" alt="アーキテクチャ図。スマホのアプリ(Next.js)がSupabaseを直接読み書きする。ラベル写真はVercel上のAPIを通じてGemini APIに送り、銘柄を読み取る。Vercel Cronが毎週金曜におすすめの作成を起動し、アプリへ通知する。地図はOpenStreetMapを表示する。" width="860">
+</p>
+
+実線は基本の構成、点線は任意の機能を表します。
+
+- **アプリ**: ブラウザからSupabaseを直接読み書きします。行ごとのアクセス制限(RLS)により、見られるのは本人の記録だけです。
+- **銘柄の読み取り**: 端末で縮小した写真をAPIがGeminiに送り、結果を入力欄に返します。確認してからアプリが保存します。
+- **おすすめ**: APIが記録をまとめてGeminiに渡し、選ばれたお酒をSupabaseに保存します。飲んだことのある銘柄は除きます。
+- **週次の通知(任意)**: Vercel Cronが毎週金曜におすすめを作り、Web Pushで端末に知らせます。
 
 ## セットアップ
 
